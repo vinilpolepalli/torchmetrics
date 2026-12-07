@@ -41,6 +41,9 @@ def calinski_harabasz_score(data: Tensor, labels: Tensor) -> Tensor:
     """
     _validate_intrinsic_cluster_data(data, labels)
 
+    if data.dtype == torch.float16 or data.dtype == torch.bfloat16:
+        data = data.float()
+
     # convert to zero indexed labels
     unique_labels, labels = torch.unique(labels, return_inverse=True)
     num_labels = len(unique_labels)

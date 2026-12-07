@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import pytest
+import torch
 from sklearn.metrics import calinski_harabasz_score as sklearn_calinski_harabasz_score
 
 from torchmetrics.clustering.calinski_harabasz_score import CalinskiHarabaszScore
@@ -54,3 +55,18 @@ class TestCalinskiHarabaszScore(MetricTester):
             metric_functional=calinski_harabasz_score,
             reference_metric=sklearn_calinski_harabasz_score,
         )
+
+
+@pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16])
+def test_calinski_harabasz_score_low_precision_data(dtype):
+    """Check that large half precision embeddings do not overflow the dispersion sums."""
+    generator = torch.Generator().manual_seed(42)
+    labels = torch.arange(5000) % 5
+    data = torch.randn(5000, 256, generator=generator) + torch.randn(5, 256, generator=generator)[labels]
+    data = data.to(dtype)
+    expected = sklearn_calinski_harabasz_score(data.double().numpy(), labels.numpy())
+
+    assert torch.allclose(calinski_harabasz_score(data, labels).double(), torch.tensor(expected, dtype=torch.float64))
+    metric = CalinskiHarabaszScore()
+    metric.update(data, labels)
+    assert torch.allclose(metric.compute().double(), torch.tensor(expected, dtype=torch.float64))
